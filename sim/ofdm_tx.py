@@ -41,7 +41,7 @@ def transmit (symbols) :
 
 def transmit_packet (symbols) :
     ofdm = transmit(symbols)
-    ofdm = ofdm / np.max(np.abs(ofdm)) * 0.5
-    chirp = make_chirp() * 0.5
+    ofdm = ofdm / np.max(np.abs(ofdm)) * 0.9
+    chirp = make_chirp() * np.sqrt(2) * np.std(ofdm)
     gap = np.zeros(GAP)
     return np.concatenate([chirp, gap, ofdm])
