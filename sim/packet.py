@@ -37,7 +37,7 @@ def decode_packet (received) :
     symbols, H, slopes = receive(signal, header_len // 2, track=False)
     n_bytes, header_ok = read_header(soft_bits(symbols, H))
     if not header_ok :
-        return None, {"header_ok": False}
+        return None, {"header_ok": False, "strength": strength, "peak": peak, "corr": corr}
 
     n_coded = 2 * (8 * n_bytes + 32 + 6)
     symbols, H, slopes = receive(signal, (header_len + n_coded) // 2)
@@ -49,5 +49,6 @@ def decode_packet (received) :
     bits = scramble(bits)
     crc_ok, payload = check_crc(bits)
 
-    info = {"header_ok": True, "crc_ok": crc_ok, "n_bytes": n_bytes, "coded_soft": coded_soft}
+    info = {"header_ok": True, "crc_ok": crc_ok, "n_bytes": n_bytes, "coded_soft": coded_soft,
+            "symbols": symbols[header_len // 2 :], "H": H, "strength": strength, "peak": peak, "corr": corr}
     return bits_to_text(payload), info

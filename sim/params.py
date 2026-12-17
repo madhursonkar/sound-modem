@@ -1,4 +1,5 @@
 import numpy as np
+import sounddevice as sd
 from qpsk import bits_to_symbol
 
 FS = 48000
