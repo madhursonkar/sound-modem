@@ -1,4 +1,5 @@
 #include "modem.hpp"
+#include <algorithm>
 #include <cmath>
 
 namespace modem {
@@ -47,6 +48,21 @@ DecodeResult decode_packet(const std::vector<double>& received) {
     result.end = sync.start + BACKOFF + (1 + n_ofdm) * (N + NCP);
     RxResult full = receive(received, sync.start, (header_len + n_coded) / 2, true);
     std::vector<double> soft = soft_bits(full.symbols, full.H);
+
+    const double a = 1.0 / std::sqrt(2.0);
+    double error = 0;
+    int n_points = full.symbols.size() - header_len / 2;
+    int stride = std::max(1, n_points / 600);
+    for (int i = header_len / 2; i < (int)full.symbols.size(); i++) {
+        cpx x = full.symbols[i];
+        cpx ideal(x.real() >= 0 ? a : -a, x.imag() >= 0 ? a : -a);
+        error += std::norm(x - ideal);
+        if ((i - header_len / 2) % stride == 0) {
+            result.constellation.push_back(x.real());
+            result.constellation.push_back(x.imag());
+        }
+    }
+    result.snr_db = 10 * std::log10(n_points / (error + 1e-12));
     std::vector<double> coded(soft.begin() + header_len, soft.begin() + header_len + n_coded);
     result.coded_soft = deinterleave(coded);
 

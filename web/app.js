@@ -117,7 +117,7 @@ function addEntry (r, source) {
     const stats = document.createElement("div");
     stats.className = "stats";
     const parts = [new Date().toLocaleTimeString(), source, `chirp match ${(100 * r.quality).toFixed(0)}%`];
-    if (r.headerOk) parts.push(`signal ${r.snr.toFixed(0)} dB above noise`);
+    if (r.headerOk && typeof r.snr === "number") parts.push(`signal ${r.snr.toFixed(0)} dB above noise`);
     for (const p of parts) {
         const span = document.createElement("span");
         span.textContent = p;

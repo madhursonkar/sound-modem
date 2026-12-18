@@ -26,6 +26,10 @@ val decode(val js_samples, int fs) {
     out.set("peak", r.peak);
     out.set("end", r.end);
     out.set("quality", r.quality);
+    out.set("snr", r.snr_db);
+    val points = val::global("Float32Array").new_(r.constellation.size());
+    points.call<void>("set", val(typed_memory_view(r.constellation.size(), r.constellation.data())));
+    out.set("points", points);
     return out;
 }
 

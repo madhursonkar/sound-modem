@@ -8,7 +8,6 @@ let modem = null;
 let rate = 48000;
 let buffer = new Float32Array(0);
 let sinceDecode = 0;
-let busy = false;
 
 function append (chunk) {
     const out = new Float32Array(buffer.length + chunk.length);
@@ -30,26 +29,34 @@ function level (chunk) {
     return Math.sqrt(sum / chunk.length);
 }
 
+function report (r, ms) {
+    postMessage({
+        type: "packet", ok: r.headerOk && r.crcOk, headerOk: r.headerOk, text: r.text,
+        quality: r.quality, snr: r.snr, points: r.points, ms,
+    });
+}
+
 function tryDecode () {
     const have48 = buffer.length * 48000 / rate;
     if (have48 < modem.minSamples()) return;
 
+    const t0 = performance.now();
     const r = modem.decode(buffer, rate);
+    const ms = performance.now() - t0;
+
     if (r.quality < MIN_QUALITY) {
         dropUntil(have48 - modem.chirpLength());
         return;
     }
     if (!r.headerOk) {
         if (r.peak + modem.minSamples() < have48) {
-            postMessage({ type: "packet", ok: false, reason: "header could not be read", strength: r.strength, quality: r.quality });
+            report(r, ms);
             dropUntil(r.peak + modem.chirpLength());
         }
         return;
     }
     if (r.end > have48) return;
-
-    postMessage({ type: "packet", ok: r.crcOk, text: r.text, strength: r.strength, quality: r.quality,
-                  reason: r.crcOk ? "" : "CRC failed" });
+    report(r, ms);
     dropUntil(r.end);
 }
 
@@ -63,12 +70,9 @@ onmessage = async (e) => {
         append(msg.samples);
         postMessage({ type: "level", value: level(msg.samples) });
         sinceDecode += msg.samples.length / rate;
-        if (sinceDecode >= DECODE_EVERY && !busy) {
+        if (sinceDecode >= DECODE_EVERY) {
             sinceDecode = 0;
-            busy = true;
-            try { tryDecode(); } finally { busy = false; }
+            tryDecode();
         }
-    } else if (msg.type === "reset") {
-        buffer = new Float32Array(0);
     }
 };

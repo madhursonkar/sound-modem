@@ -63,6 +63,8 @@ struct DecodeResult {
     int peak = 0;
     int end = 0;
     double quality = 0;
+    double snr_db = 0;
+    std::vector<float> constellation;
     std::string text;
     std::vector<double> coded_soft;
 };
