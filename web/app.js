@@ -1,15 +1,21 @@
 import createModem from "./modem.js";
+import { Waterfall } from "./waterfall.js";
 
 const FS = 48000;
-const status = document.getElementById("status");
-const message = document.getElementById("message");
-const playButton = document.getElementById("play");
-const downloadButton = document.getElementById("download");
-const listenButton = document.getElementById("listen");
-const meter = document.querySelector("#meter div");
-const log = document.getElementById("log");
-const fileInput = document.getElementById("file");
-const result = document.getElementById("result");
+const $ = (id) => document.getElementById(id);
+
+const status = $("status");
+const message = $("message");
+const sendInfo = $("send-info");
+const playButton = $("play");
+const downloadButton = $("download");
+const listenButton = $("listen");
+const levelBar = $("level");
+const log = $("log");
+const logEmpty = $("log-empty");
+const fileInput = $("file");
+const hint = $("waterfall-hint");
+const waterfall = new Waterfall($("waterfall"));
 
 let modem = null;
 let ctx = null;
@@ -18,6 +24,11 @@ let listening = null;
 function audioContext () {
     if (!ctx) ctx = new AudioContext();
     return ctx;
+}
+
+function setStatus (text, live = false) {
+    status.textContent = text;
+    status.classList.toggle("live", live);
 }
 
 function makeAudio (text) {
@@ -51,12 +62,71 @@ function makeWav (samples) {
     return new Blob([buffer], { type: "audio/wav" });
 }
 
-function addLog (html, text) {
-    const row = document.createElement("div");
-    const time = new Date().toLocaleTimeString();
-    row.innerHTML = `<span class="time">${time}</span>${html}`;
-    if (text) row.append(text);
-    log.prepend(row);
+let infoTimer = null;
+function updateSendInfo () {
+    clearTimeout(infoTimer);
+    infoTimer = setTimeout(() => {
+        const text = message.value;
+        if (!modem || !text) { sendInfo.textContent = text ? "" : "Type something to send."; return; }
+        const bytes = new TextEncoder().encode(text).length;
+        const seconds = modem.encode(text).length / FS;
+        sendInfo.textContent = `${bytes} bytes, ${seconds.toFixed(1)} s of sound`;
+    }, 120);
+}
+
+function drawConstellation (canvas, points) {
+    const dpr = window.devicePixelRatio || 1;
+    const size = 88;
+    canvas.width = size * dpr;
+    canvas.height = size * dpr;
+    const g = canvas.getContext("2d");
+    g.scale(dpr, dpr);
+    g.strokeStyle = "#24384A";
+    g.lineWidth = 1;
+    g.beginPath();
+    g.moveTo(size / 2, 4); g.lineTo(size / 2, size - 4);
+    g.moveTo(4, size / 2); g.lineTo(size - 4, size / 2);
+    g.stroke();
+    if (!points || points.length === 0) return;
+    const scale = size / 2 / 1.6;
+    g.fillStyle = "rgba(60, 199, 189, 0.75)";
+    for (let i = 0; i + 1 < points.length; i += 2) {
+        const x = size / 2 + points[i] * scale;
+        const y = size / 2 - points[i + 1] * scale;
+        if (x < 0 || x > size || y < 0 || y > size) continue;
+        g.fillRect(x - 1, y - 1, 2, 2);
+    }
+}
+
+function addEntry (r, source) {
+    logEmpty.hidden = true;
+    const item = document.createElement("li");
+    item.className = r.ok ? "arrived" : "arrived failed";
+
+    const plot = document.createElement("canvas");
+    plot.setAttribute("aria-hidden", "true");
+    drawConstellation(plot, r.headerOk ? r.points : null);
+
+    const body = document.createElement("div");
+    const text = document.createElement("div");
+    text.className = "text";
+    if (r.ok) text.textContent = r.text;
+    else if (r.headerOk) text.textContent = "Heard a message but too much of it was damaged to read. Move closer or lower the volume a little.";
+    else text.textContent = "Heard a message start but could not read it. Move closer or reduce echo, then send again.";
+
+    const stats = document.createElement("div");
+    stats.className = "stats";
+    const parts = [new Date().toLocaleTimeString(), source, `chirp match ${(100 * r.quality).toFixed(0)}%`];
+    if (r.headerOk) parts.push(`signal ${r.snr.toFixed(0)} dB above noise`);
+    for (const p of parts) {
+        const span = document.createElement("span");
+        span.textContent = p;
+        stats.append(span);
+    }
+
+    body.append(text, stats);
+    item.append(plot, body);
+    log.prepend(item);
 }
 
 playButton.onclick = async () => {
@@ -70,9 +140,19 @@ playButton.onclick = async () => {
     const source = c.createBufferSource();
     source.buffer = buffer;
     source.connect(c.destination);
+    waterfall.connect(c, source);
+    waterfall.start();
+    hint.hidden = true;
     source.start();
-    status.textContent = `Playing ${(audio.length / FS).toFixed(2)} s of sound ...`;
-    source.onended = () => { status.textContent = "Done playing."; };
+    playButton.disabled = true;
+    playButton.textContent = "Sending";
+    setStatus(`Sending ${(audio.length / FS).toFixed(1)} s of sound`, true);
+    source.onended = () => {
+        waterfall.stop();
+        playButton.disabled = false;
+        playButton.textContent = "Send as sound";
+        setStatus(listening ? `Listening at ${(c.sampleRate / 1000).toFixed(1)} kHz` : "Sent", !!listening);
+    };
 };
 
 downloadButton.onclick = () => {
@@ -80,7 +160,7 @@ downloadButton.onclick = () => {
     if (!text) return;
     const link = document.createElement("a");
     link.href = URL.createObjectURL(makeWav(makeAudio(text)));
-    link.download = "packet.wav";
+    link.download = "message.wav";
     link.click();
 };
 
@@ -98,24 +178,23 @@ async function startListening () {
     source.connect(recorder);
     recorder.connect(silent);
     silent.connect(c.destination);
+    waterfall.connect(c, source);
+    waterfall.start();
+    hint.hidden = true;
 
     const worker = new Worker("decoder-worker.js", { type: "module" });
     worker.onmessage = (e) => {
         const msg = e.data;
-        if (msg.type === "ready") {
-            status.textContent = `Listening at ${c.sampleRate} Hz ...`;
-        } else if (msg.type === "level") {
-            meter.style.width = Math.min(100, msg.value * 400) + "%";
-        } else if (msg.type === "packet") {
-            if (msg.ok) addLog(`<span class="ok">received</span> <span class="time">(match ${(100 * msg.quality).toFixed(0)}%)</span> `, msg.text);
-            else addLog(`<span class="bad">${msg.reason}</span> <span class="time">(match ${(100 * msg.quality).toFixed(0)}%)</span>`);
-        }
+        if (msg.type === "ready") setStatus(`Listening at ${(c.sampleRate / 1000).toFixed(1)} kHz`, true);
+        else if (msg.type === "level") levelBar.style.width = Math.min(100, msg.value * 400) + "%";
+        else if (msg.type === "packet") addEntry(msg, "heard live");
     };
     worker.postMessage({ type: "init", rate: c.sampleRate });
     recorder.port.onmessage = (e) => worker.postMessage({ type: "samples", samples: e.data }, [e.data.buffer]);
 
     listening = { stream, source, recorder, silent, worker };
     listenButton.textContent = "Stop listening";
+    listenButton.setAttribute("aria-pressed", "true");
 }
 
 function stopListening () {
@@ -125,9 +204,11 @@ function stopListening () {
     listening.silent.disconnect();
     listening.worker.terminate();
     listening = null;
-    meter.style.width = "0%";
+    waterfall.stop();
+    levelBar.style.width = "0%";
     listenButton.textContent = "Start listening";
-    status.textContent = "Stopped listening.";
+    listenButton.setAttribute("aria-pressed", "false");
+    setStatus("Microphone off");
 }
 
 listenButton.onclick = async () => {
@@ -135,38 +216,38 @@ listenButton.onclick = async () => {
         if (listening) stopListening();
         else await startListening();
     } catch (e) {
-        status.textContent = "Could not start the microphone: " + e.message;
+        setStatus(e.name === "NotAllowedError"
+            ? "Microphone access was blocked. Allow it in the browser's site settings, then try again."
+            : `The microphone could not start: ${e.message}`);
     }
 };
 
 fileInput.onchange = async () => {
     const file = fileInput.files[0];
     if (!file) return;
-    result.textContent = "Decoding ...";
+    setStatus(`Decoding ${file.name}`);
     try {
         const decoded = await audioContext().decodeAudioData(await file.arrayBuffer());
-        const samples = decoded.getChannelData(0);
         const t0 = performance.now();
-        const r = modem.decode(samples, decoded.sampleRate);
-        const ms = (performance.now() - t0).toFixed(0);
-        if (!r.headerOk) {
-            result.innerHTML = `<span class="bad">Header could not be read</span>`;
-        } else if (!r.crcOk) {
-            result.innerHTML = `<span class="bad">CRC failed</span>\n${r.text}`;
-        } else {
-            result.innerHTML = `<span class="ok">CRC OK</span> (decoded in ${ms} ms)\n`;
-            result.append(r.text);
-        }
+        const r = modem.decode(decoded.getChannelData(0), decoded.sampleRate);
+        r.ok = r.headerOk && r.crcOk;
+        r.ms = performance.now() - t0;
+        addEntry(r, `from ${file.name}`);
+        setStatus(listening ? `Listening at ${(audioContext().sampleRate / 1000).toFixed(1)} kHz` : "Microphone off", !!listening);
     } catch (e) {
-        result.innerHTML = `<span class="bad">Error:</span> ${e.message}`;
+        setStatus(`${file.name} could not be read as audio: ${e.message}`);
     }
+    fileInput.value = "";
 };
+
+message.addEventListener("input", updateSendInfo);
 
 createModem().then((m) => {
     modem = m;
-    status.textContent = "Modem ready.";
+    setStatus("Microphone off");
     playButton.disabled = false;
     downloadButton.disabled = false;
     listenButton.disabled = false;
     fileInput.disabled = false;
+    updateSendInfo();
 });

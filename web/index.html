@@ -4,48 +4,63 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sound Modem</title>
-<style>
-  body { font-family: system-ui, sans-serif; max-width: 640px; margin: 40px auto; padding: 0 16px; color: #22303c; }
-  h1 { font-size: 24px; }
-  section { border: 1px solid #d5e3e6; border-radius: 10px; padding: 16px; margin: 16px 0; }
-  h2 { font-size: 16px; margin-top: 0; color: #0e7c86; }
-  textarea { width: 100%; box-sizing: border-box; height: 80px; font: inherit; padding: 8px; }
-  button { font: inherit; padding: 8px 16px; margin: 8px 8px 0 0; border-radius: 6px; border: 1px solid #0e7c86; background: #0e7c86; color: white; cursor: pointer; }
-  button:disabled { opacity: 0.4; cursor: default; }
-  #status, #result { margin-top: 10px; white-space: pre-wrap; }
-  .ok { color: #0e7c86; font-weight: bold; }
-  .bad { color: #c2410c; font-weight: bold; }
-  #meter { height: 8px; background: #e8f4f5; border-radius: 4px; margin-top: 10px; overflow: hidden; }
-  #meter div { height: 100%; width: 0%; background: #0e7c86; transition: width 0.1s; }
-  #log { margin-top: 10px; }
-  #log div { padding: 6px 0; border-bottom: 1px solid #eef3f4; }
-  .time { color: #8a96a1; font-size: 13px; margin-right: 6px; }
-</style>
+<meta name="theme-color" content="#0F1B26">
+<meta name="description" content="Send text between devices as sound. OFDM modem running in your browser.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
-<h1>Sound Modem</h1>
-<div id="status">Loading modem ...</div>
+<main>
+  <header>
+    <h1>Sound Modem</h1>
+    <p class="lede">Type a message and this page plays it as sound. Another device running this page hears it and turns it back into text.</p>
+  </header>
 
-<section>
-  <h2>Send</h2>
-  <textarea id="message">Hello from the browser!</textarea>
-  <button id="play" disabled>Play as sound</button>
-  <button id="download" disabled>Download WAV</button>
-</section>
+  <figure class="waterfall">
+    <canvas id="waterfall" aria-label="Live spectrogram of the sound around this device"></canvas>
+    <div class="band" aria-hidden="true">
+      <span style="--f: 0.8">8 kHz</span>
+      <span style="--f: 0.2">2 kHz</span>
+    </div>
+    <p id="waterfall-hint" class="hint">Start listening to see the sound around you. A message shows up as a bright block between 2 and 8 kHz.</p>
+  </figure>
 
-<section>
-  <h2>Listen</h2>
-  <button id="listen" disabled>Start listening</button>
-  <div id="meter"><div></div></div>
-  <div id="log"></div>
-</section>
+  <p id="status" class="status" role="status">Loading the modem</p>
 
-<section>
-  <h2>Receive from a recording</h2>
-  <input type="file" id="file" accept="audio/*" disabled>
-  <div id="result"></div>
-</section>
+  <div class="columns">
+    <section class="send" aria-labelledby="send-title">
+      <h2 id="send-title">Send</h2>
+      <label for="message" class="visually-hidden">Message to send</label>
+      <textarea id="message" rows="4" maxlength="2000">Hello from the browser!</textarea>
+      <p id="send-info" class="meta"></p>
+      <div class="actions">
+        <button id="play" class="primary" disabled>Send as sound</button>
+        <button id="download" class="quiet" disabled>Save as WAV</button>
+      </div>
+    </section>
 
+    <section class="receive" aria-labelledby="receive-title">
+      <div class="receive-head">
+        <h2 id="receive-title">Received</h2>
+        <button id="listen" class="primary" disabled aria-pressed="false">Start listening</button>
+      </div>
+      <div class="level" aria-hidden="true"><div id="level"></div></div>
+      <ol id="log" class="log"></ol>
+      <p id="log-empty" class="empty">Nothing received yet. Start listening, then send a message from another device about a metre away.</p>
+      <div class="file">
+        <label for="file" class="quiet as-button">Decode a recording</label>
+        <input type="file" id="file" accept="audio/*" disabled>
+      </div>
+    </section>
+  </div>
+
+  <footer>
+    <p>Each message becomes a short burst of 496 tones between 2 and 8 kHz (OFDM), protected by an error-correcting code. Everything runs locally in your browser as WebAssembly. Works best within about 1.5 m, with microphone access allowed.</p>
+    <p><a href="https://github.com/madhursonkar/sound-modem">Source code on GitHub</a></p>
+  </footer>
+</main>
 <script type="module" src="app.js"></script>
 </body>
 </html>
