@@ -68,4 +68,18 @@ for name, track in [("notrack", False), ("track", True)] :
     np.savetxt(OUT + f"rx_slopes_{name}.txt", slopes, fmt="%.17g")
     np.savetxt(OUT + f"rx_soft_{name}.txt", soft_bits(symbols, H), fmt="%.17g")
 np.savetxt(OUT + "rx_n_symbols.txt", [n_symbols], fmt="%d")
+from packet import decode_packet
+from fec import viterbi_decode
+from framing import deinterleave
+
+text, info = decode_packet(rx)
+np.savetxt(OUT + "dec_info.txt", [int(info["header_ok"]), int(info["crc_ok"]), info["n_bytes"]], fmt="%d")
+np.savetxt(OUT + "dec_coded_soft.txt", info["coded_soft"], fmt="%.17g")
+save_ints("dec_viterbi_bits.txt", viterbi_decode(info["coded_soft"]))
+open(OUT + "dec_text.txt", "w").write(text)
+
+noisy = (1 - 2 * conv_encode(prbs(11, 300))).astype(float) + 0.9 * (2 * prbs(12, 612) - 1) * (prbs(13, 612) * 1.3)
+np.savetxt(OUT + "vit_in.txt", noisy, fmt="%.17g")
+save_ints("vit_out.txt", viterbi_decode(noisy))
+save_ints("vit_true.txt", prbs(11, 300))
 print("vectors written to", OUT)

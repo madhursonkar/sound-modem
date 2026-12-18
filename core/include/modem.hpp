@@ -49,6 +49,23 @@ std::vector<int> interleave(const std::vector<int>& bits);
 std::vector<int> make_header(int n_bytes);
 
 std::vector<int> conv_encode(const std::vector<int>& bits);
+std::vector<int> viterbi_decode(const std::vector<double>& soft);
+
+std::vector<double> deinterleave(const std::vector<double>& values);
+bool read_header(const std::vector<double>& soft, int& n_bytes);
+bool check_crc(const std::vector<int>& bits, std::vector<int>& payload);
+
+struct DecodeResult {
+    bool header_ok = false;
+    bool crc_ok = false;
+    int n_bytes = 0;
+    double strength = 0;
+    std::string text;
+    std::vector<double> coded_soft;
+};
+
+DecodeResult decode_packet(const std::vector<double>& received);
+std::vector<double> resample(const std::vector<double>& x, int fs_in, int fs_out);
 
 std::vector<double> make_chirp();
 std::vector<double> bins_to_samples(std::vector<cpx> X);
