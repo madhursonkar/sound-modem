@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sound Modem</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 640px; margin: 40px auto; padding: 0 16px; color: #22303c; }
+  h1 { font-size: 24px; }
+  section { border: 1px solid #d5e3e6; border-radius: 10px; padding: 16px; margin: 16px 0; }
+  h2 { font-size: 16px; margin-top: 0; color: #0e7c86; }
+  textarea { width: 100%; box-sizing: border-box; height: 80px; font: inherit; padding: 8px; }
+  button { font: inherit; padding: 8px 16px; margin: 8px 8px 0 0; border-radius: 6px; border: 1px solid #0e7c86; background: #0e7c86; color: white; cursor: pointer; }
+  button:disabled { opacity: 0.4; cursor: default; }
+  #status, #result { margin-top: 10px; white-space: pre-wrap; }
+  .ok { color: #0e7c86; font-weight: bold; }
+  .bad { color: #c2410c; font-weight: bold; }
+</style>
+</head>
+<body>
+<h1>Sound Modem</h1>
+<div id="status">Loading modem ...</div>
+
+<section>
+  <h2>Send</h2>
+  <textarea id="message">Hello from the browser!</textarea>
+  <button id="play" disabled>Play as sound</button>
+  <button id="download" disabled>Download WAV</button>
+</section>
+
+<section>
+  <h2>Receive from a recording</h2>
+  <input type="file" id="file" accept="audio/*" disabled>
+  <div id="result"></div>
+</section>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
