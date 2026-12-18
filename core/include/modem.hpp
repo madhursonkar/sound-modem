@@ -58,6 +58,26 @@ std::vector<double> transmit(const std::vector<cpx>& symbols);
 std::vector<double> transmit_packet(const std::vector<cpx>& symbols);
 std::vector<double> build_packet(const std::string& text);
 
+struct SyncResult {
+    int start;
+    int peak;
+    double strength;
+};
+
+struct RxResult {
+    std::vector<cpx> symbols;
+    std::vector<cpx> H;
+    std::vector<double> slopes;
+};
+
+SyncResult find_packet(const std::vector<double>& received);
+std::vector<cpx> block_to_bins(const std::vector<double>& signal, int pos);
+std::vector<cpx> estimate_channel(const std::vector<double>& signal, int pos);
+std::vector<cpx> pilot_ratios(const std::vector<cpx>& Y, const std::vector<cpx>& H);
+double estimate_slope(const std::vector<cpx>& Y, const std::vector<cpx>& H);
+RxResult receive(const std::vector<double>& signal, int start, int n_symbols, bool track);
+std::vector<double> soft_bits(const std::vector<cpx>& symbols, const std::vector<cpx>& H);
+
 void write_wav(const std::string& path, const std::vector<double>& samples, int fs);
 std::vector<double> read_wav(const std::string& path, int& fs);
 

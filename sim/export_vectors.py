@@ -45,4 +45,27 @@ np.savetxt(OUT + "tx_chirp.txt", make_chirp(), fmt="%.17g")
 
 from packet import build_packet
 np.savetxt(OUT + "tx_packet.txt", build_packet(message), fmt="%.17g")
+from channel import add_echo, add_clock_offset
+from sync import find_packet
+from ofdm_rx import receive
+from packet import soft_bits
+from params import DATA_BINS, USED_BINS
+
+rx = add_echo(add_echo(build_packet(message), 96, 0.5), 192, 0.3)
+rx = np.concatenate([np.zeros(5000), rx, np.zeros(8000)])
+rx = add_clock_offset(rx, 40)
+rx = rx + 0.01 * np.std(rx) * prbs(99, len(rx)) * 2 - 0.01 * np.std(rx)
+np.savetxt(OUT + "rx_signal.txt", rx, fmt="%.17g")
+
+start, peak, strength, corr = find_packet(rx)
+np.savetxt(OUT + "rx_sync.txt", [start, peak, strength], fmt="%.17g")
+
+n_symbols = (224 + len(interleave(conv_encode(scramble(add_crc(payload)))))) // 2
+for name, track in [("notrack", False), ("track", True)] :
+    symbols, H, slopes = receive(rx[start:], n_symbols, track)
+    save_complex(f"rx_symbols_{name}.txt", symbols)
+    save_complex(f"rx_H_{name}.txt", H[USED_BINS])
+    np.savetxt(OUT + f"rx_slopes_{name}.txt", slopes, fmt="%.17g")
+    np.savetxt(OUT + f"rx_soft_{name}.txt", soft_bits(symbols, H), fmt="%.17g")
+np.savetxt(OUT + "rx_n_symbols.txt", [n_symbols], fmt="%d")
 print("vectors written to", OUT)

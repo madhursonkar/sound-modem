@@ -15,6 +15,7 @@ add_library(modem
     src/fec.cpp
     src/tx.cpp
     src/wav.cpp
+    src/rx.cpp
 )
 target_include_directories(modem PUBLIC include)
 
@@ -31,3 +32,8 @@ add_test(NAME part2 COMMAND test_part2)
 
 add_executable(modem_tx tools/modem_tx.cpp)
 target_link_libraries(modem_tx modem)
+
+add_executable(test_part3 tests/test_part3.cpp)
+target_link_libraries(test_part3 modem)
+target_compile_definitions(test_part3 PRIVATE VECTOR_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/vectors/")
+add_test(NAME part3 COMMAND test_part3)
