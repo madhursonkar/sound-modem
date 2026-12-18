@@ -11,6 +11,10 @@ add_library(modem
     src/prng.cpp
     src/qpsk.cpp
     src/fft.cpp
+    src/framing.cpp
+    src/fec.cpp
+    src/tx.cpp
+    src/wav.cpp
 )
 target_include_directories(modem PUBLIC include)
 
@@ -19,3 +23,11 @@ add_executable(test_part1 tests/test_part1.cpp)
 target_link_libraries(test_part1 modem)
 target_compile_definitions(test_part1 PRIVATE VECTOR_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/vectors/")
 add_test(NAME part1 COMMAND test_part1)
+
+add_executable(test_part2 tests/test_part2.cpp)
+target_link_libraries(test_part2 modem)
+target_compile_definitions(test_part2 PRIVATE VECTOR_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/vectors/")
+add_test(NAME part2 COMMAND test_part2)
+
+add_executable(modem_tx tools/modem_tx.cpp)
+target_link_libraries(modem_tx modem)

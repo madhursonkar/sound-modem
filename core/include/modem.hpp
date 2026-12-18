@@ -1,6 +1,7 @@
 #pragma once
 #include <complex>
 #include <cstdint>
+#include <string>
 #include <vector>
 
 using cpx = std::complex<double>;
@@ -18,6 +19,7 @@ const double CHIRP_F0 = 2000.0;
 const double CHIRP_F1 = 8000.0;
 const int GAP = 480;
 const int BACKOFF = 64;
+const int HEADER_REPEAT = 7;
 
 uint32_t xorshift(uint32_t x);
 std::vector<int> prbs(uint32_t seed, int n);
@@ -34,5 +36,29 @@ std::vector<int> pilot_bins();
 std::vector<int> data_bins();
 std::vector<cpx> pilot_values();
 std::vector<cpx> train_values();
+
+std::vector<int> text_to_bits(const std::string& text);
+std::string bits_to_text(const std::vector<int>& bits);
+std::vector<int> int_to_bits(uint32_t value, int n);
+uint32_t bits_to_int(const std::vector<int>& bits, int start, int n);
+uint32_t crc32(const std::vector<uint8_t>& data);
+std::vector<uint8_t> bits_to_bytes(const std::vector<int>& bits);
+std::vector<int> add_crc(const std::vector<int>& bits);
+std::vector<int> scramble(const std::vector<int>& bits);
+std::vector<int> interleave(const std::vector<int>& bits);
+std::vector<int> make_header(int n_bytes);
+
+std::vector<int> conv_encode(const std::vector<int>& bits);
+
+std::vector<double> make_chirp();
+std::vector<double> bins_to_samples(std::vector<cpx> X);
+std::vector<double> make_training_symbol();
+std::vector<double> make_ofdm_symbol(const std::vector<cpx>& data);
+std::vector<double> transmit(const std::vector<cpx>& symbols);
+std::vector<double> transmit_packet(const std::vector<cpx>& symbols);
+std::vector<double> build_packet(const std::string& text);
+
+void write_wav(const std::string& path, const std::vector<double>& samples, int fs);
+std::vector<double> read_wav(const std::string& path, int& fs);
 
 }
