@@ -1,5 +1,6 @@
 import numpy as np
 import zlib
+from prng import prbs, permutation
 
 HEADER_REPEAT = 7
 
@@ -30,15 +31,15 @@ def check_crc (bits) :
     return crc == bits_to_int(bits[-32:]), payload
 
 def scramble (bits) :
-    sequence = np.random.default_rng(789).integers(0, 2, len(bits))
+    sequence = prbs(789, len(bits))
     return bits ^ sequence
 
 def interleave (bits) :
-    order = np.random.default_rng(321).permutation(len(bits))
+    order = permutation(len(bits), 321)
     return bits[order]
 
 def deinterleave (values) :
-    order = np.random.default_rng(321).permutation(len(values))
+    order = permutation(len(values), 321)
     out = np.zeros(len(values))
     out[order] = values
     return out

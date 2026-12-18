@@ -17,7 +17,7 @@ print("signal samples    :", len(signal), "=", round(1000 * len(signal) / FS, 1)
 
 received = signal
 
-rx_symbols, channel = receive(received, len(symbols))
+rx_symbols, channel, slopes = receive(received, len(symbols))
 bits_out = symbols_to_bits(rx_symbols)
 
 print("bit errors        :", np.sum(bits != bits_out))
