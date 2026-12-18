@@ -5,14 +5,18 @@ const status = document.getElementById("status");
 const message = document.getElementById("message");
 const playButton = document.getElementById("play");
 const downloadButton = document.getElementById("download");
+const listenButton = document.getElementById("listen");
+const meter = document.querySelector("#meter div");
+const log = document.getElementById("log");
 const fileInput = document.getElementById("file");
 const result = document.getElementById("result");
 
 let modem = null;
 let ctx = null;
+let listening = null;
 
 function audioContext () {
-    if (!ctx) ctx = new AudioContext({ sampleRate: FS });
+    if (!ctx) ctx = new AudioContext();
     return ctx;
 }
 
@@ -47,6 +51,14 @@ function makeWav (samples) {
     return new Blob([buffer], { type: "audio/wav" });
 }
 
+function addLog (html, text) {
+    const row = document.createElement("div");
+    const time = new Date().toLocaleTimeString();
+    row.innerHTML = `<span class="time">${time}</span>${html}`;
+    if (text) row.append(text);
+    log.prepend(row);
+}
+
 playButton.onclick = async () => {
     const text = message.value;
     if (!text) return;
@@ -72,6 +84,61 @@ downloadButton.onclick = () => {
     link.click();
 };
 
+async function startListening () {
+    const c = audioContext();
+    await c.resume();
+    const stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 }
+    });
+    await c.audioWorklet.addModule("recorder-worklet.js");
+    const source = c.createMediaStreamSource(stream);
+    const recorder = new AudioWorkletNode(c, "recorder");
+    const silent = c.createGain();
+    silent.gain.value = 0;
+    source.connect(recorder);
+    recorder.connect(silent);
+    silent.connect(c.destination);
+
+    const worker = new Worker("decoder-worker.js", { type: "module" });
+    worker.onmessage = (e) => {
+        const msg = e.data;
+        if (msg.type === "ready") {
+            status.textContent = `Listening at ${c.sampleRate} Hz ...`;
+        } else if (msg.type === "level") {
+            meter.style.width = Math.min(100, msg.value * 400) + "%";
+        } else if (msg.type === "packet") {
+            if (msg.ok) addLog(`<span class="ok">received</span> <span class="time">(match ${(100 * msg.quality).toFixed(0)}%)</span> `, msg.text);
+            else addLog(`<span class="bad">${msg.reason}</span> <span class="time">(match ${(100 * msg.quality).toFixed(0)}%)</span>`);
+        }
+    };
+    worker.postMessage({ type: "init", rate: c.sampleRate });
+    recorder.port.onmessage = (e) => worker.postMessage({ type: "samples", samples: e.data }, [e.data.buffer]);
+
+    listening = { stream, source, recorder, silent, worker };
+    listenButton.textContent = "Stop listening";
+}
+
+function stopListening () {
+    listening.stream.getTracks().forEach((t) => t.stop());
+    listening.source.disconnect();
+    listening.recorder.disconnect();
+    listening.silent.disconnect();
+    listening.worker.terminate();
+    listening = null;
+    meter.style.width = "0%";
+    listenButton.textContent = "Start listening";
+    status.textContent = "Stopped listening.";
+}
+
+listenButton.onclick = async () => {
+    try {
+        if (listening) stopListening();
+        else await startListening();
+    } catch (e) {
+        status.textContent = "Could not start the microphone: " + e.message;
+    }
+};
+
 fileInput.onchange = async () => {
     const file = fileInput.files[0];
     if (!file) return;
@@ -83,7 +150,7 @@ fileInput.onchange = async () => {
         const r = modem.decode(samples, decoded.sampleRate);
         const ms = (performance.now() - t0).toFixed(0);
         if (!r.headerOk) {
-            result.innerHTML = `<span class="bad">Header could not be read</span> (chirp strength ${r.strength.toFixed(0)})`;
+            result.innerHTML = `<span class="bad">Header could not be read</span>`;
         } else if (!r.crcOk) {
             result.innerHTML = `<span class="bad">CRC failed</span>\n${r.text}`;
         } else {
@@ -100,5 +167,6 @@ createModem().then((m) => {
     status.textContent = "Modem ready.";
     playButton.disabled = false;
     downloadButton.disabled = false;
+    listenButton.disabled = false;
     fileInput.disabled = false;
 });

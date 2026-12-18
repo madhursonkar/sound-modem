@@ -32,6 +32,8 @@ DecodeResult decode_packet(const std::vector<double>& received) {
     DecodeResult result;
     SyncResult sync = find_packet(received);
     result.strength = sync.strength;
+    result.peak = sync.peak;
+    result.quality = sync.quality;
 
     const int header_len = 32 * HEADER_REPEAT;
     RxResult header = receive(received, sync.start, header_len / 2, false);
@@ -40,6 +42,9 @@ DecodeResult decode_packet(const std::vector<double>& received) {
     if (!result.header_ok) return result;
 
     int n_coded = 2 * (8 * result.n_bytes + 32 + 6);
+    int n_data = data_bins().size();
+    int n_ofdm = ((header_len + n_coded) / 2 + n_data - 1) / n_data;
+    result.end = sync.start + BACKOFF + (1 + n_ofdm) * (N + NCP);
     RxResult full = receive(received, sync.start, (header_len + n_coded) / 2, true);
     std::vector<double> soft = soft_bits(full.symbols, full.H);
     std::vector<double> coded(soft.begin() + header_len, soft.begin() + header_len + n_coded);

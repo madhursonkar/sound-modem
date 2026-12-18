@@ -12,13 +12,7 @@ int main(int argc, char** argv) {
     }
 
     int fs = 0;
-    std::vector<double> audio;
-    try {
-        audio = read_wav(argv[1], fs);
-    } catch (const std::exception& e) {
-        std::cout << "error: " << e.what() << "\n";
-        return 1;
-    }
+    std::vector<double> audio = read_wav(argv[1], fs);
     if (fs != FS) {
         std::cout << "resampled from " << fs << " Hz to " << FS << " Hz\n";
         audio = resample(audio, fs, FS);
@@ -33,7 +27,7 @@ int main(int argc, char** argv) {
     }
 
     DecodeResult r = decode_packet(audio);
-    std::cout << "chirp strength: " << r.strength << "\n";
+    std::cout << "chirp match: " << (int)(100 * r.quality) << " %\n";
     if (!r.header_ok) {
         std::cout << "RESULT: header could not be read\n";
         return 3;

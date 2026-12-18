@@ -23,7 +23,18 @@ val decode(val js_samples, int fs) {
     out.set("text", r.text);
     out.set("strength", r.strength);
     out.set("nBytes", r.n_bytes);
+    out.set("peak", r.peak);
+    out.set("end", r.end);
+    out.set("quality", r.quality);
     return out;
+}
+
+int min_samples() {
+    return modem::CHIRP_LEN + modem::GAP + 3 * (modem::N + modem::NCP);
+}
+
+int chirp_len() {
+    return modem::CHIRP_LEN + modem::GAP;
 }
 
 int sample_rate() {
@@ -34,4 +45,6 @@ EMSCRIPTEN_BINDINGS(modem_module) {
     function("encode", &encode);
     function("decode", &decode);
     function("sampleRate", &sample_rate);
+    function("minSamples", &min_samples);
+    function("chirpLength", &chirp_len);
 }

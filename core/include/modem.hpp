@@ -60,6 +60,9 @@ struct DecodeResult {
     bool crc_ok = false;
     int n_bytes = 0;
     double strength = 0;
+    int peak = 0;
+    int end = 0;
+    double quality = 0;
     std::string text;
     std::vector<double> coded_soft;
 };
@@ -79,6 +82,7 @@ struct SyncResult {
     int start;
     int peak;
     double strength;
+    double quality;
 };
 
 struct RxResult {

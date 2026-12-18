@@ -34,7 +34,14 @@ SyncResult find_packet(const std::vector<double>& received) {
     int peak = std::max_element(corr.begin(), corr.end()) - corr.begin();
     double strength = corr[peak] / median(corr);
     int start = peak + CHIRP_LEN + GAP - BACKOFF;
-    return {start, peak, strength};
+
+    double chirp_energy = 0, segment_energy = 0;
+    for (int i = 0; i < CHIRP_LEN; i++) {
+        chirp_energy += chirp[i] * chirp[i];
+        segment_energy += received[peak + i] * received[peak + i];
+    }
+    double quality = corr[peak] / std::sqrt(chirp_energy * segment_energy + 1e-30);
+    return {start, peak, strength, quality};
 }
 
 std::vector<cpx> block_to_bins(const std::vector<double>& signal, int pos) {
